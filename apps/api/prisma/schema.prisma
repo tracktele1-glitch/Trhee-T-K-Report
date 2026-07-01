@@ -1,0 +1,208 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ChatType {
+  PRIVATE
+  GROUP
+  CHANNEL
+}
+
+enum MessageStatus {
+  SENT
+  DELIVERED
+  READ
+  DELETED
+}
+
+enum OnlineStatus {
+  ONLINE
+  OFFLINE
+  AWAY
+  DO_NOT_DISTURB
+}
+
+enum DeviceTrustLevel {
+  UNTRUSTED
+  TRUSTED
+  VERIFIED
+}
+
+enum RoleType {
+  OWNER
+  ADMIN
+  MODERATOR
+  MEMBER
+  GUEST
+}
+
+model User {
+  id              String         @id @default(cuid())
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  username        String         @unique
+  email           String         @unique
+  password        String
+  displayName     String?
+  avatarUrl       String?
+  bannerUrl       String?
+  bio             String?
+  phone           String?
+  country         String?
+  language        String?        @default("en")
+  theme           String?        @default("system")
+  onlineStatus    OnlineStatus   @default(OFFLINE)
+  lastSeen        DateTime?
+  privacySettings Json?          @default("{}")
+  sessions        Session[]
+  devices         Device[]
+  chats           ChatMember[]
+  messages        Message[]
+  notifications   Notification[]
+  ownedChats      Chat[]
+  reactions       Reaction[]
+  bots            Bot[]
+  reports         Report[]
+  subscriptions   Subscription[]
+}
+
+model Session {
+  id              String   @id @default(cuid())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id])
+  userId          String
+  deviceId        String?
+  refreshToken    String   @unique
+  expiresAt       DateTime
+  ipAddress       String?
+  userAgent       String?
+  revoked         Boolean  @default(false)
+}
+
+model Device {
+  id          String           @id @default(cuid())
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  user        User             @relation(fields: [userId], references: [id])
+  userId      String
+  name        String
+  model       String?
+  platform    String?
+  lastSeen    DateTime?        
+  trustLevel  DeviceTrustLevel @default(UNTRUSTED)
+}
+
+model Chat {
+  id           String       @id @default(cuid())
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  type         ChatType     @default(PRIVATE)
+  title        String?
+  description  String?
+  owner        User         @relation(fields: [ownerId], references: [id])
+  ownerId      String
+  members      ChatMember[]
+  messages     Message[]
+  pinnedPostId String?
+}
+
+model ChatMember {
+  id        String   @id @default(cuid())
+  chat      Chat     @relation(fields: [chatId], references: [id])
+  chatId    String
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  role      RoleType @default(MEMBER)
+  joinedAt  DateTime @default(now())
+  mutedUntil DateTime?
+  banned     Boolean @default(false)
+}
+
+model Message {
+  id          String        @id @default(cuid())
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  chat        Chat          @relation(fields: [chatId], references: [id])
+  chatId      String
+  sender      User          @relation(fields: [senderId], references: [id])
+  senderId    String
+  text        String?
+  metadata    Json?
+  status      MessageStatus @default(SENT)
+  editedAt    DateTime?
+  deletedAt   DateTime?
+  replyTo     Message?      @relation("MessageReplies", fields: [replyToId], references: [id])
+  replyToId   String?
+  replies     Message[]     @relation("MessageReplies")
+  reactions   Reaction[]
+}
+
+model Reaction {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  message   Message  @relation(fields: [messageId], references: [id])
+  messageId String
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  type      String
+}
+
+model Notification {
+  id          String   @id @default(cuid())
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id])
+  userId      String
+  title       String
+  body        String
+  data        Json?
+  read        Boolean  @default(false)
+}
+
+model Bot {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  owner       User     @relation(fields: [ownerId], references: [id])
+  ownerId     String
+}
+
+model Report {
+  id          String   @id @default(cuid())
+  createdAt   DateTime @default(now())
+  reporter    User     @relation(fields: [reporterId], references: [id])
+  reporterId  String
+  targetType  String
+  targetId    String
+  reason      String
+  resolved    Boolean  @default(false)
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  event     String
+  metadata  Json?
+}
+
+model Subscription {
+  id         String   @id @default(cuid())
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id])
+  userId     String
+  tier       String
+  expiresAt  DateTime
+}
+
+model Analytics {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  event     String
+  payload   Json?
+}
